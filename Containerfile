@@ -4,6 +4,7 @@ COPY build_files /
 COPY system_files /system_files
 
 # Base Image
+ARG FEDORA_VERSION="45"
 FROM ghcr.io/ublue-os/aurora:stable
 ## Other possible base images include:
 # FROM ghcr.io/ublue-os/bazzite:testing
@@ -23,7 +24,7 @@ FROM ghcr.io/ublue-os/aurora:stable
 ##
 ## Uncomment the following line if one desires to make /opt immutable and be able to be used
 
-ARG FEDORA_VERSION="45"
+
 
 # Puxa os módulos ZFS pré-compilados pelo Universal Blue
 FROM ghcr.io/ublue-os/akmods-zfs:coreos-stable-${FEDORA_VERSION}-x86_64 AS akmods-zfs
