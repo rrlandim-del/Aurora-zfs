@@ -1,10 +1,11 @@
 # Allow build scripts to be referenced without being copied into the final image
+ARG FEDORA_VERSION="45"
 FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 
 # Base Image
-ARG FEDORA_VERSION="45"
+
 FROM ghcr.io/ublue-os/aurora:stable
 ## Other possible base images include:
 # FROM ghcr.io/ublue-os/bazzite:testing
@@ -27,10 +28,8 @@ FROM ghcr.io/ublue-os/aurora:stable
 
 
 # Puxa os módulos ZFS pré-compilados pelo Universal Blue
-FROM ghcr.io/ublue-os/akmods-zfs:coreos-stable-${FEDORA_VERSION}-x86_64 AS akmods-zfs
-
-# Copia os RPMs do ZFS para dentro da build
-COPY --from=akmods-zfs /rpms/ /tmp/akmods-zfs-rpms/
+COPY --from=ghcr.io/ublue-os/akmods:coreos-stable-${FEDORA_VERSION}-x86_64 / /tmp/akmods
+COPY --from=ghcr.io/ublue-os/akmods-zfs:coreos-stable-${FEDORA_VERSION}-x86_64 / /tmp/akmods-zfs
 
 # Instala os módulos do kernel e utilitários zfs (zpool, zfs, etc.)
 RUN dnf5 -y install \
