@@ -4,7 +4,7 @@ COPY build_files /
 COPY system_files /system_files
 
 # Base Image
-FROM ghcr.io/ublue-os/bazzite:stable
+FROM ghcr.io/ublue-os/aurora:stable
 ## Other possible base images include:
 # FROM ghcr.io/ublue-os/bazzite:testing
 # FROM ghcr.io/ublue-os/aurora:stable
@@ -22,6 +22,26 @@ FROM ghcr.io/ublue-os/bazzite:stable
 ## some packages. Eg, google-chrome, docker-desktop.
 ##
 ## Uncomment the following line if one desires to make /opt immutable and be able to be used
+
+ARG FEDORA_VERSION="45"
+
+# Puxa os módulos ZFS pré-compilados pelo Universal Blue
+FROM ghcr.io/ublue-os/akmods-zfs:coreos-stable-${FEDORA_VERSION}-x86_64 AS akmods-zfs
+
+# Copia os RPMs do ZFS para dentro da build
+COPY --from=akmods-zfs /rpms/ /tmp/akmods-zfs-rpms/
+
+# Instala os módulos do kernel e utilitários zfs (zpool, zfs, etc.)
+RUN dnf5 -y install \
+    /tmp/akmods-zfs-rpms/kmods/kmod-zfs-*.rpm \
+    /tmp/akmods-zfs-rpms/ucore/ublue-os-ucore-addons*.rpm \
+    zfs && \
+    depmod -a $(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel) && \
+    rm -rf /tmp/akmods-zfs-rpms
+
+
+
+
 ## by the package manager.
 
 # RUN rm /opt && mkdir /opt
