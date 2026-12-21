@@ -28,8 +28,8 @@ FROM ghcr.io/ublue-os/aurora:stable
 
 
 # Puxa os módulos ZFS pré-compilados pelo Universal Blue
-COPY --from=ghcr.io/ublue-os/akmods:coreos-stable-${FEDORA_VERSION}-x86_64 / /tmp/akmods
-COPY --from=ghcr.io/ublue-os/akmods-zfs:coreos-stable-${FEDORA_VERSION}-x86_64 / /tmp/akmods-zfs
+COPY --from=ghcr.io/ublue-os/akmods:coreos-stable-45-x86_64 / /tmp/akmods
+COPY --from=ghcr.io/ublue-os/akmods-zfs:coreos-stable-45-x86_64 / /tmp/akmods-zfs
 
 # Instala os módulos do kernel e utilitários zfs (zpool, zfs, etc.)
 RUN dnf5 -y install \
