@@ -1,61 +1,66 @@
-# Allow build scripts to be referenced without being copied into the final image
-ARG FEDORA_VERSION="45"
+# keep this in sync with aurora or else you will not get any updates
+ARG FEDORA_VERSION=45
+ARG AURORA_TAG=stable
+ARG AURORA_IMAGE=ghcr.io/ublue-os/aurora-dx
+
 FROM scratch AS ctx
 COPY build_files /
-COPY system_files /system_files
 
-# Base Image
+# we need this for additional common kmods like v4l2loopback and xone
+# you can omit this and get the kernel-rpms from the akmods-zfs image instead
+FROM ghcr.io/ublue-os/akmods:coreos-stable-"${FEDORA_VERSION}"-x86_64 AS akmods
 
-FROM ghcr.io/ublue-os/aurora:stable
-## Other possible base images include:
-# FROM ghcr.io/ublue-os/bazzite:testing
-# FROM ghcr.io/ublue-os/aurora:stable
-# FROM ghcr.io/ublue-os/bluefin-nvidia-open:stable
-# 
-# ... and so on, here are more base images
-# Universal Blue Images: https://github.com/orgs/ublue-os/packages
-# Fedora base image: quay.io/fedora/fedora-bootc:44
-# CentOS base images: quay.io/centos-bootc/centos-bootc:stream10
+# If this breaks because there is a new major kernel release and zfs isn't
+# available yet for that kernel then congratulations you found out why Aurora
+# dropped it. to pin replace with something like
+# ghcr.io/ublue-os/akmods-zfs:coreos-stable-43-6.18.13-200.fc43.x86_64
+# https://github.com/ublue-os/akmods/pkgs/container/akmods-zfs
+# if you have to pin keep this in sync with the above if you use it
+FROM ghcr.io/ublue-os/akmods-zfs:coreos-stable-"${FEDORA_VERSION}"-x86_64 AS akmods-zfs
 
-### [IM]MUTABLE /opt
-## Some bootable images, like Fedora, have /opt symlinked to /var/opt, in order to
-## make it mutable/writable for users. However, some packages write files to this directory,
-## thus its contents might be wiped out when bootc deploys an image, making it troublesome for
-## some packages. Eg, google-chrome, docker-desktop.
-##
-## Uncomment the following line if one desires to make /opt immutable and be able to be used
+FROM ${AURORA_IMAGE}:${AURORA_TAG} AS base
+ARG FEDORA_VERSION
+ARG AURORA_IMAGE
+ARG AURORA_TAG
 
+RUN test "$(rpm -E %fedora)" = "${FEDORA_VERSION}" || \
+    { echo "ERROR: ${AURORA_IMAGE}:${AURORA_TAG} is Fedora $(rpm -E %fedora), but FEDORA_VERSION=${FEDORA_VERSION}"; exit 1; }
 
-
-# Puxa os módulos ZFS pré-compilados pelo Universal Blue
-COPY --from=ghcr.io/ublue-os/akmods:coreos-stable-45-x86_64 / /tmp/akmods
-COPY --from=ghcr.io/ublue-os/akmods-zfs:coreos-stable-45-x86_64 / /tmp/akmods-zfs
-
-# Instala os módulos do kernel e utilitários zfs (zpool, zfs, etc.)
-RUN dnf5 -y install \
-    /tmp/akmods-zfs-rpms/kmods/kmod-zfs-*.rpm \
-    /tmp/akmods-zfs-rpms/ucore/ublue-os-ucore-addons*.rpm \
-    zfs && \
-    depmod -a $(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel) && \
-    rm -rf /tmp/akmods-zfs-rpms
-
-
-
-
-## by the package manager.
-
-# RUN rm /opt && mkdir /opt
-
-### MODIFICATIONS
-## make modifications desired in your image and install packages by modifying the build.sh script
-## the following RUN directive does all the things required to run "build.sh" as recommended.
+# The cache mounts below keep dnf5's cache and log out of the image, but dnf5
+# and the kernel's RPM scriptlets also write outside them: /run/dnf, per-repo
+# countme state under /var/lib/dnf/repos, /var/lib/rpm-state, and
+# /boot/symvers-<kernel>.xz. Installing ZFS also pulls in sysstat and pcp-libs
+# (Fedora 45), whose scriptlets leave /run/selinux-policy and the directories
+# under /var/lib/pcp. `bootc container lint` reports each as a warning, so
+# every RUN that installs packages removes them before its layer is taken.
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    --mount=type=bind,from=akmods,src=/kernel-rpms,dst=/tmp/kernel-rpms \
+    --mount=type=bind,from=akmods,src=/rpms/common,dst=/tmp/rpms/common \
+    --mount=type=bind,from=akmods,src=/rpms/kmods,dst=/tmp/rpms/kmods \
+    --mount=type=bind,from=akmods,src=/rpms/ublue-os,dst=/tmp/rpms/ublue-os \
+    --mount=type=bind,from=akmods-zfs,src=/rpms/kmods/zfs,dst=/tmp/rpms/kmods/zfs \
+    /ctx/kernel-akmods.sh && \
+    /ctx/zfs.sh && \
+    rm -rf /run/dnf /var/lib/dnf/repos /var/lib/rpm-state /run/selinux-policy /var/lib/pcp && \
+    find /boot -mindepth 1 -delete
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    /ctx/build.sh
+    /ctx/build.sh && \
+    rm -rf /run/dnf /var/lib/dnf/repos /var/lib/rpm-state /run/selinux-policy /var/lib/pcp && \
+    find /boot -mindepth 1 -delete
+
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    /ctx/post-check.sh
 
 ### LINTING
-## Verify final image and contents are correct.
-RUN bootc container lint
+## Verify final image and contents are correct. --fatal-warnings makes a
+## warning fail the build too: without it the lint exits 0 on warnings, and the
+## four dnf5/kernel leftovers above shipped on every build before anyone read
+## the log. See AGENTS.md, "bootc container lint: a warning fails the build".
+RUN bootc container lint --fatal-warnings
+   
