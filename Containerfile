@@ -1,7 +1,7 @@
 # keep this in sync with aurora or else you will not get any updates
 ARG FEDORA_VERSION=45
 ARG AURORA_TAG=stable
-ARG AURORA_IMAGE=ghcr.io/ublue-os/aurora-dx
+ARG AURORA_IMAGE=ghcr.io/ublue-os/aurora-stable
 
 FROM scratch AS ctx
 COPY build_files /
