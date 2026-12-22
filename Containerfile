@@ -58,7 +58,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
      sh /ctx/post-check.sh
 
 RUN dnf install -y --setopt=install_weak_deps=False \
-      /ctx/texlive-dummy-*.rpm \
+      /build_files/texlive-dummy-*.rpm \
       kile && \
     dnf clean all
 
