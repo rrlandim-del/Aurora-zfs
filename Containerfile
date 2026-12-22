@@ -41,8 +41,8 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=akmods,src=/rpms/kmods,dst=/tmp/rpms/kmods \
     --mount=type=bind,from=akmods,src=/rpms/ublue-os,dst=/tmp/rpms/ublue-os \
     --mount=type=bind,from=akmods-zfs,src=/rpms/kmods/zfs,dst=/tmp/rpms/kmods/zfs \
-    /ctx/kernel-akmods.sh && \
-   /ctx/zfs.sh && \
+  sh  /ctx/kernel-akmods.sh && \
+  sh  /ctx/zfs.sh && \
     rm -rf /run/dnf /var/lib/dnf/repos /var/lib/rpm-state /run/selinux-policy /var/lib/pcp && \
     find /boot -mindepth 1 -delete
 
@@ -50,12 +50,12 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-     /ctx/build.sh && \
+     sh /ctx/build.sh && \
     rm -rf /run/dnf /var/lib/dnf/repos /var/lib/rpm-state /run/selinux-policy /var/lib/pcp && \
     find /boot -mindepth 1 -delete
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-     /ctx/post-check.sh
+     sh /ctx/post-check.sh
 
 ### LINTING
 ## Verify final image and contents are correct. --fatal-warnings makes a
