@@ -60,8 +60,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 dnf install -y --setopt=install_weak_deps=False \
       /ctx/texlive-dummy-*.rpm \
-      kile && \
-    dnf clean all
+      kile
 
 
 ### LINTING
