@@ -57,6 +57,40 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
      sh /ctx/post-check.sh
 
+     # Estágio 1: detecta as dependências de TeX do Kile e gera o RPM dummy
+FROM ghcr.io/ublue-os/aurora:stable AS rpm-builder
+
+RUN dnf install -y rpm-build && \
+    mkdir -p /root/rpmbuild/{SPECS,RPMS} && \
+    { \
+      echo "Name:           texlive-dummy"; \
+      echo "Version:        1.0"; \
+      echo "Release:        1%{?dist}"; \
+      echo "Summary:        Dummy package to satisfy TeX dependencies for Kile"; \
+      echo "License:        MIT"; \
+      echo "BuildArch:      noarch"; \
+      dnf repoquery --requires kile 2>/dev/null \
+
+        | grep -iE '^(tex|latex|dvip|kpathsea)' \
+        | sed 's/^/Provides:       /'; \
+      echo "%description"; \
+      echo "Empty metapackage to install Kile without Fedora TeX Live."; \
+      echo "%files"; \
+    } > /root/rpmbuild/SPECS/texlive-dummy.spec && \
+    rpmbuild -bb /root/rpmbuild/SPECS/texlive-dummy.spec
+
+# Estágio 2: imagem final limpa com o Kile e sem TeX Live
+FROM ghcr.io/ublue-os/aurora:stable
+
+COPY --from=rpm-builder /root/rpmbuild/RPMS/noarch/texlive-dummy-*.rpm /tmp/
+
+RUN dnf install -y --setopt=install_weak_deps=False \
+      /tmp/texlive-dummy-*.rpm \
+      kile && \
+    rm -f /tmp/texlive-dummy-*.rpm && \
+    dnf clean all
+
+
 ### LINTING
 ## Verify final image and contents are correct. --fatal-warnings makes a
 ## warning fail the build too: without it the lint exits 0 on warnings, and the
