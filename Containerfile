@@ -70,7 +70,6 @@ RUN dnf install -y rpm-build && \
       echo "License:        MIT"; \
       echo "BuildArch:      noarch"; \
       dnf repoquery --requires kile 2>/dev/null \
-
         | grep -iE '^(tex|latex|dvip|kpathsea)' \
         | sed 's/^/Provides:       /'; \
       echo "%description"; \
