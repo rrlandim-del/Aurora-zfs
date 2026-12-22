@@ -62,7 +62,7 @@ dnf install -y --setopt=install_weak_deps=False \
       /ctx/texlive-dummy-*.rpm \
       kile
 RUN dnf clean all && \
-    rm -rf /var/cache/* /var/log/* /var/lib/dnf/* /tmp/* /run/dnf/*
+    rm -rf /run/dnf /var/lib/dnf/repos /var/lib/rpm-state /run/selinux-policy /var/lib/pcp /tmp/*
 
 
 ### LINTING
