@@ -58,7 +58,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
      sh /ctx/post-check.sh
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-dnf5 install -y --setopt=install_weak_deps=False \
+dnf5 install -y  \
       /ctx/texlive-dummy-*.rpm \
       kile
 RUN dnf5 clean all && \
